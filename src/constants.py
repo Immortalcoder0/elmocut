@@ -29,9 +29,9 @@ DUMMY_IFACE = {'name': 'NULL', 'mac': GLOBAL_MAC, 'guid': 'NULL', 'ips': ['0.0.0
 
 HKEY_AUTOSTART_PATH = 'SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run'
 
-SETTINGS_KEYS = ['dark', 'count', 'autostart', 'minimized', 'remember', 'killed', 'autoupdate', 'threads', 'iface', 'nicknames', 'ip_forwarding']
+SETTINGS_KEYS = ['dark', 'count', 'autostart', 'minimized', 'remember', 'killed', 'autoupdate', 'threads', 'iface', 'nicknames', 'ip_forwarding', 'excluded']
 
-SETTINGS_VALS = [True, 25, False, True, False, [], True, 12, '', {}, False]
+SETTINGS_VALS = [True, 25, False, True, False, [], True, 12, '', {}, False, []]
 
 # Terminal commands
 CMD_PING_DEVICE = 'ping -n 1 {}'.format

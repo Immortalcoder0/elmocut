@@ -108,6 +108,9 @@ class ElmoCut(QMainWindow, Ui_MainWindow):
         self.tableScan.setShowGrid(False)
         # self.tableScan.setStyleSheet("QTableWidget::item { border: none; }")
 
+        # Live IP search / filter box
+        self.txtSearch.textChanged.connect(self.filterDevices)
+
         '''
            System tray icon and it's tray menu
         '''
@@ -466,7 +469,32 @@ class ElmoCut(QMainWindow, Ui_MainWindow):
 
         # Show selected cell data
         self.lblcenter.setText('Nothing Selected')
-    
+
+        # Re-apply the current IP filter so it persists across rescans
+        self.filterDevices()
+
+    def filterDevices(self, text=None):
+        """
+        Live-filter the visible table rows by IP address (case-insensitive
+        substring). This is a view-only filter: it uses setRowHidden so
+        row indices stay aligned with self.scanner.devices (killing,
+        selection and copying rely on that alignment). The two admin rows
+        (this machine and the router) always stay visible.
+        """
+        if text is None:
+            text = self.txtSearch.text()
+        text = text.strip().lower()
+
+        for row in range(self.tableScan.rowCount()):
+            if row >= len(self.scanner.devices):
+                continue
+            device = self.scanner.devices[row]
+            # Always keep admin rows (me + router) visible; show all when empty
+            if device.admin or not text:
+                self.tableScan.setRowHidden(row, False)
+            else:
+                self.tableScan.setRowHidden(row, text not in device.ip.lower())
+
     def processDevices(self):
         """
         Rekill any paused device after scan

@@ -10,7 +10,11 @@ from constants import *
 import os
 from os import replace as os_replace
 
-_settings_lock = threading.Lock()
+# Reentrant so the same thread can re-acquire it: import_settings()
+# holds the lock and calls check_documents_dir(), which on a fresh
+# install (no settings file yet) calls export_settings() — which needs
+# the lock again. A plain Lock deadlocks there; RLock does not.
+_settings_lock = threading.RLock()
 
 def is_admin():
     """

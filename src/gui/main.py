@@ -102,6 +102,8 @@ class ElmoCut(QMainWindow, Ui_MainWindow):
         self.tableScan.itemClicked.connect(self.deviceClicked)
         self.tableScan.itemDoubleClicked.connect(self.deviceDoubleClicked)
         self.tableScan.cellClicked.connect(self.cellClicked)
+        self.tableScan.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.tableScan.customContextMenuRequested.connect(self.showTableContextMenu)
         self.tableScan.setColumnCount(len(TABLE_HEADER_LABELS))
         self.tableScan.verticalHeader().setVisible(False)
         self.tableScan.setHorizontalHeaderLabels(TABLE_HEADER_LABELS)
@@ -417,6 +419,46 @@ class ElmoCut(QMainWindow, Ui_MainWindow):
         window.activateWindow()
         window.raise_()
     
+    def showTableContextMenu(self, pos):
+        """
+        Right-click menu on the device table to toggle a device's
+        persistent "exclude from Kill All" status. Excluded devices
+        (stored by MAC) are skipped by Kill All and by the automatic
+        re-kill after each scan, and this persists across restarts.
+        """
+        row = self.tableScan.rowAt(pos.y())
+        if row < 0 or row >= len(self.scanner.devices):
+            return
+
+        device: Device = self.scanner.devices[row]
+
+        # Admin devices are never killed, so exclusion is meaningless
+        if device.admin:
+            return
+
+        excluded = get_settings('excluded')
+        is_excluded = device.mac in excluded
+
+        menu = QMenu(self.tableScan)
+        if is_excluded:
+            action = menu.addAction('Remove from Kill All exclusions')
+        else:
+            action = menu.addAction('Exclude from Kill All')
+
+        chosen = menu.exec(self.tableScan.viewport().mapToGlobal(pos))
+        if chosen is not action:
+            return
+
+        if is_excluded:
+            excluded = [mac for mac in excluded if mac != device.mac]
+            self.log('Removed ' + device.ip + ' from Kill All exclusions', 'aqua')
+        else:
+            excluded = excluded + [device.mac]
+            self.log('Excluded ' + device.ip + ' from Kill All', 'aqua')
+
+        set_settings('excluded', excluded)
+        self.showDevices()
+
     def fillTableCell(self, row, column, text, colors=[]):
         # Center text in table cell
         ql = QTableWidgetItem()
@@ -505,13 +547,20 @@ class ElmoCut(QMainWindow, Ui_MainWindow):
         self.killer.router = self.scanner.router
 
         watched_macs = set(self.watched_devices.keys())
+        excluded_macs = set(get_settings('excluded'))
 
         # re-kill paused and update to current devices
-        self.killer.rekill_stored(self.scanner.devices, exclude_macs=watched_macs)
-        
+        # (never re-kill a watched or Kill-All-excluded device)
+        self.killer.rekill_stored(
+            self.scanner.devices,
+            exclude_macs=watched_macs | excluded_macs
+        )
+
         # re-kill saved devices after exit
         for rem_device in self.scanner.devices:
-            if rem_device.mac in get_settings('killed') * self.remember and rem_device.mac not in watched_macs:
+            if rem_device.mac in get_settings('killed') * self.remember \
+                    and rem_device.mac not in watched_macs \
+                    and rem_device.mac not in excluded_macs:
                 self.killer.kill(rem_device)
 
         # clear old database
@@ -600,7 +649,8 @@ class ElmoCut(QMainWindow, Ui_MainWindow):
                 return
             self.showDevices()
 
-        self.killer.kill_all(self.scanner.devices)
+        excluded_macs = set(get_settings('excluded'))
+        self.killer.kill_all(self.scanner.devices, exclude_macs=excluded_macs)
         set_settings('killed', list(self.killer.killed) * self.remember)
         self.log('Killed All devices', 'fuchsia')
 

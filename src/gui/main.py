@@ -472,17 +472,27 @@ class ElmoCut(QMainWindow, Ui_MainWindow):
         self.tableScan.setItem(row, column, ql)
 
     def fillTableRow(self, row, device: Device):
+        is_excluded = (not device.admin) and device.mac in get_settings('excluded')
+
         if device.admin:
             colors = ['#00ff00', '#000000']
         elif device.mac in self.watched_devices:
             colors = ['#ffff00', '#000000']
         elif device.mac in self.killer.killed:
             colors = ['#ff0000', '#ffffff']
+        elif is_excluded:
+            # Protected from Kill All (persistent exclusion)
+            colors = ['#00aaff', '#000000']
         else:
             colors = []
-        
+
         props = device.to_dict()
         del props['admin']
+
+        # Prefix a lock marker on the nickname so an excluded device is
+        # recognisable even when its row is red (killed) or has no nickname.
+        if is_excluded:
+            props['name'] = '🔒 ' + props['name']
 
         for column, prop in enumerate(props.values()):
             self.fillTableCell(row, column, prop, colors)
@@ -499,11 +509,20 @@ class ElmoCut(QMainWindow, Ui_MainWindow):
             print(f'>> {device}')
             self.fillTableRow(row, device)
         
+        excluded = set(get_settings('excluded'))
+        excluded_count = sum(
+            1 for d in self.scanner.devices
+            if not d.admin and d.mac in excluded
+        )
+
         status = f'{len(self.scanner.devices) - 2} devices' \
-                 f' ({len(self.killer.killed)} killed)'
-        
+                 f' ({len(self.killer.killed)} killed' \
+                 + (f', {excluded_count} excluded' if excluded_count else '') \
+                 + ')'
+
         status_tray = f'Devices Found: {len(self.scanner.devices) - 2}\n' \
                       f'Devices Killed: {len(self.killer.killed)}\n' \
+                      f'Devices Excluded: {excluded_count}\n' \
                       f'Interface: {self.scanner.iface.name}'
         
         self.lblright.setText(status)

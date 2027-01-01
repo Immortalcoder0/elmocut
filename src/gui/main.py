@@ -4,7 +4,7 @@ from pyperclip import copy
 from PyQt6.QtWidgets import QMainWindow, QTableWidgetItem, QMessageBox, \
                             QMenu, QSystemTrayIcon
 from PyQt6.QtGui import QPixmap, QIcon, QAction
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, QSize
 from ui.ui_main import Ui_MainWindow
 
 from gui.settings import Settings
@@ -74,20 +74,24 @@ class ElmoCut(QMainWindow, Ui_MainWindow):
 
         # Connect buttons
         self.buttons = [
-            (self.btnScanEasy,   self.scanEasy,      scan_easy_icon,  'Arping Scan'),
-            (self.btnScanHard,   self.scanHard,      scan_hard_icon,  'Pinging Scan'),
-            (self.btnKill,       self.kill,          kill_icon,       'Kill selected device'),
-            (self.btnUnkill,     self.unkill,        unkill_icon,     'Un-kill selected device'),
-            (self.btnKillAll,    self.killAll,       killall_icon,    'Kill all devices'),
-            (self.btnUnkillAll,  self.unkillAll,     unkillall_icon,  'Un-kill all devices'),
-            (self.btnSettings,   self.openSettings,  settings_icon,   'View elmoCut settings'),
-            (self.btnAbout,      self.openAbout,     about_icon,      'About elmoCut')
-        ] 
-        
-        for btn, btn_func, btn_icon, btn_tip in self.buttons:
+            (self.btnScanEasy,   self.scanEasy,      scan_easy_icon,  'Arping Scan',          'Easy Scan'),
+            (self.btnScanHard,   self.scanHard,      scan_hard_icon,  'Pinging Scan',         'Hard Scan'),
+            (self.btnKill,       self.kill,          kill_icon,       'Kill selected device', 'Kill'),
+            (self.btnUnkill,     self.unkill,        unkill_icon,     'Un-kill selected device', 'Unkill'),
+            (self.btnKillAll,    self.killAll,       killall_icon,    'Kill all devices',     'Kill All'),
+            (self.btnUnkillAll,  self.unkillAll,     unkillall_icon,  'Un-kill all devices',  'Unkill All'),
+            (self.btnSettings,   self.openSettings,  settings_icon,   'View elmoCut settings', 'Settings'),
+            (self.btnAbout,      self.openAbout,     about_icon,      'About elmoCut',        'About')
+        ]
+
+        for btn, btn_func, btn_icon, btn_tip, btn_label in self.buttons:
             btn.setToolTip(btn_tip)
             btn.clicked.connect(btn_func)
             btn.setIcon(self.processIcon(btn_icon))
+            # Show a text label beneath each icon (user-requested)
+            btn.setText(btn_label)
+            btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+            btn.setIconSize(QSize(44, 44))
 
         clickable(self.lblDonate).connect(self.buymeacoffee)
         self.setImage(self.lblDonate, donate_icon)
